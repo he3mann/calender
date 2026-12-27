@@ -31,10 +31,10 @@
 
 <div class="card">
   <h2>Sprach-Kalendereintrag</h2>
-  <div class="hint">Ohne Start-Uhrzeit wird automatisch ein Ganztagstermin erstellt. Beispiel: <strong>einkaufen morgen</strong> wird zu <strong>Einkaufen</strong> mit dem morgigen Datum.</div>
+  <div class="hint">Ohne Start-Uhrzeit wird automatisch ein Ganztagstermin erstellt. Beispiele: <strong>einkaufen morgen</strong>, <strong>&uuml;bermorgen zahnarzt</strong>, <strong>in 3 Tagen Paket abholen</strong>, <strong>5. Januar 14:30 Termin</strong>.</div>
 
   <label for="titleInput">Text / Titel:</label>
-  <input type="text" id="titleInput" placeholder="z. B. einkaufen morgen oder montag 14:30 rueckruf...">
+  <input type="text" id="titleInput" placeholder="z. B. einkaufen morgen oder in 3 Tagen 14:30 rueckruf...">
 
   <div class="btn-group">
     <button id="micBtn" type="button" class="primary">Sprechen</button>
@@ -120,6 +120,8 @@ function cleanText(raw) {
     filtered.push(words[i]);
   }
   var res = filtered.join(' ').trim();
+  // Fuehrende Fuellwoerter / Praepositionen entfernen
+  res = res.replace(/^(am|um|bitte|\u00e4hm|aehm)\s+/i, '').trim();
   if (res.length > 0) {
     res = res.charAt(0).toUpperCase() + res.slice(1);
   }
@@ -132,6 +134,7 @@ function parseDateAndTime(text) {
   var detectedDate = null;
   var detectedTime = null;
 
+  // 1. Relative Angaben: uebermorgen, morgen, heute
   var regUebermorgen = new RegExp('\\b(\u00fcbermorgen|uebermorgen)\\b', 'gi');
   var regMorgen = /\bmorgen\b/gi;
   var regHeute = /\bheute\b/gi;
@@ -149,6 +152,35 @@ function parseDateAndTime(text) {
     t = t.replace(regHeute, '');
   }
 
+  // 2. "in X Tagen" / "in X Wochen"
+  var inDaysMatch = t.match(/\bin\s+(\d+)\s+tag(en)?\b/i);
+  if (inDaysMatch && !detectedDate) {
+    detectedDate = new Date(now.getTime());
+    detectedDate.setDate(now.getDate() + parseInt(inDaysMatch[1], 10));
+    t = t.replace(inDaysMatch[0], '');
+  }
+
+  var inWeeksMatch = t.match(/\bin\s+(\d+)\s+woch(e|en)\b/i);
+  if (inWeeksMatch && !detectedDate) {
+    detectedDate = new Date(now.getTime());
+    detectedDate.setDate(now.getDate() + parseInt(inWeeksMatch[1], 10) * 7);
+    t = t.replace(inWeeksMatch[0], '');
+  }
+
+  // 3. "uebernaechste Woche" / "naechste Woche"
+  var regUebernaechsteWoche = new RegExp('\\b(\u00fcbern\u00e4chste|uebernaechste)\s+woche\\b', 'i');
+  var regNaechsteWoche = new RegExp('\\b(n\u00e4chste|naechste)\s+woche\\b', 'i');
+  if (!detectedDate && regUebernaechsteWoche.test(t)) {
+    detectedDate = new Date(now.getTime());
+    detectedDate.setDate(now.getDate() + 14);
+    t = t.replace(regUebernaechsteWoche, '');
+  } else if (!detectedDate && regNaechsteWoche.test(t)) {
+    detectedDate = new Date(now.getTime());
+    detectedDate.setDate(now.getDate() + 7);
+    t = t.replace(regNaechsteWoche, '');
+  }
+
+  // 4. Wochentage
   var wochentage = ['sonntag', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag'];
   if (!detectedDate) {
     for (var i = 0; i < wochentage.length; i++) {
@@ -164,6 +196,40 @@ function parseDateAndTime(text) {
     }
   }
 
+  // 5. Monatsnamen (z. B. "5. Januar", "am 3. Maerz")
+  var monate = [
+    { name: 'januar|j\u00e4nner|jaenner', idx: 0 },
+    { name: 'februar', idx: 1 },
+    { name: 'm\u00e4rz|maerz', idx: 2 },
+    { name: 'april', idx: 3 },
+    { name: 'mai', idx: 4 },
+    { name: 'juni', idx: 5 },
+    { name: 'juli', idx: 6 },
+    { name: 'august', idx: 7 },
+    { name: 'september', idx: 8 },
+    { name: 'oktober', idx: 9 },
+    { name: 'november', idx: 10 },
+    { name: 'dezember', idx: 11 }
+  ];
+  if (!detectedDate) {
+    for (var m = 0; m < monate.length; m++) {
+      var regMon = new RegExp('\\b(am\\s+)?(\\d{1,2})\\.?\\s+(' + monate[m].name + ')(\\s+(\\d{4}))?\\b', 'i');
+      var mMatch = t.match(regMon);
+      if (mMatch) {
+        var mDay = parseInt(mMatch[2], 10);
+        var mYr = mMatch[5] ? parseInt(mMatch[5], 10) : now.getFullYear();
+        var cand = new Date(mYr, monate[m].idx, mDay);
+        if (!mMatch[5] && cand < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+          cand.setFullYear(mYr + 1);
+        }
+        detectedDate = cand;
+        t = t.replace(mMatch[0], '');
+        break;
+      }
+    }
+  }
+
+  // 6. Numerisches Datum (z. B. "28.12." oder "28.12.2026")
   var dMatch = t.match(/\b(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?\b/);
   if (dMatch && !detectedDate) {
     var day = parseInt(dMatch[1], 10);
@@ -174,6 +240,7 @@ function parseDateAndTime(text) {
     t = t.replace(dMatch[0], '');
   }
 
+  // 7. Uhrzeit (z. B. "14:30", "14.30", "14 Uhr")
   var timeMatch = t.match(/\b(\d{1,2})[:.](\d{2})\s*(uhr)?\b/i) || t.match(/\b(\d{1,2})\s*uhr\b/i);
   if (timeMatch) {
     var hh = pad2(timeMatch[1]);
