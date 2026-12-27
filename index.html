@@ -23,6 +23,10 @@
   .timer-fill { height: 100%; background: #f59e0b; width: 100%; transition: width 0.2s linear; }
   .timer-text { font-size: 0.9rem; color: #b45309; margin-top: 6px; font-weight: 600; }
   .status { font-size: 0.85rem; color: #475569; margin-top: 8px; min-height: 1.2em; }
+  .extra-list { margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem; }
+  .extra-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #e2e8f0; }
+  .extra-item:last-child { border-bottom: none; }
+  .extra-item button { padding: 5px 10px; font-size: 0.82rem; }
   .hidden { display: none; }
 </style>
 </head>
@@ -32,7 +36,7 @@
   <h2>Sprach-Kalendereintrag</h2>
 
   <label for="titleInput">Text / Titel:</label>
-  <input type="text" id="titleInput" placeholder="z. B. in 2 Tagen einkaufen gehen 10 Uhr...">
+  <input type="text" id="titleInput" placeholder="z. B. in 2 Tagen einkaufen für 2 Stunden 10 Uhr...">
 
   <div class="btn-group">
     <button id="micBtn" type="button" class="primary">Sprechen</button>
@@ -40,6 +44,7 @@
   </div>
 
   <div id="statusText" class="status"></div>
+  <div id="extraEventsBox" class="extra-list hidden"></div>
 
   <div id="timerBox" class="hidden">
     <div class="timer-bar"><div id="timerFill" class="timer-fill"></div></div>
@@ -93,6 +98,7 @@ var timerFill = document.getElementById('timerFill');
 var timerText = document.getElementById('timerText');
 var cancelTimerBtn = document.getElementById('cancelTimerBtn');
 var statusText = document.getElementById('statusText');
+var extraEventsBox = document.getElementById('extraEventsBox');
 
 var countdownInterval = null;
 var countdownLeft = 0;
@@ -118,7 +124,9 @@ function cleanText(raw) {
     filtered.push(words[i]);
   }
   var res = filtered.join(' ').trim();
-  res = res.replace(/^(am|um|in|bitte|\u00e4hm|aehm)\s+/i, '').trim();
+  res = res.replace(/^(termin(\s+soll)?|am|um|in|f\u00fcr|fuer|bitte|\u00e4hm|aehm)\s+/i, '').trim();
+  res = res.replace(/\s+(und|sowie|danach|anschlie\u00dfend|anschliessend)$/i, '').trim();
+  res = res.replace(/^(und|sowie|danach|anschlie\u00dfend|anschliessend)\s+/i, '').trim();
   res = res.replace(/\s*[.,!?;:]+\s*$/, '').trim();
   if (res.length > 0) {
     res = res.charAt(0).toUpperCase() + res.slice(1);
@@ -135,14 +143,55 @@ var zahlWoerter = {
   'einundzwanzig': 21, 'zweiundzwanzig': 22, 'dreiundzwanzig': 23
 };
 
-function parseDateAndTime(text) {
+function parseDurationMinutes(text) {
+  var t = text;
+  if (/(?:^|\s)(?:f\u00fcr|fuer)?\s*(?:eine\s+)?halbe\s+stunde(?=\s|$|[.,!?;:])/i.test(t)) {
+    t = t.replace(/(?:^|\s)(?:f\u00fcr|fuer)?\s*(?:eine\s+)?halbe\s+stunde(?=\s|$|[.,!?;:])/i, ' ');
+    return { minutes: 30, remainingText: t };
+  }
+
+  var hMatch = t.match(/(?:^|\s)(?:f\u00fcr|fuer)?\s*(\d+(?:[.,]\d+)?)\s*stund(?:e|en)?(?=\s|$|[.,!?;:])/i);
+  if (hMatch) {
+    var hours = parseFloat(hMatch[1].replace(',', '.'));
+    if (!isNaN(hours) && hours > 0) {
+      t = t.replace(hMatch[0], ' ');
+      return { minutes: Math.round(hours * 60), remainingText: t };
+    }
+  }
+
+  var hWordMatch = t.match(/(?:^|\s)(?:f\u00fcr|fuer)?\s*([a-z\u00e4\u00f6\u00fc]+)\s*stund(?:e|en)?(?=\s|$|[.,!?;:])/i);
+  if (hWordMatch && Object.prototype.hasOwnProperty.call(zahlWoerter, hWordMatch[1].toLowerCase())) {
+    var hVal = zahlWoerter[hWordMatch[1].toLowerCase()];
+    if (hVal > 0) {
+      t = t.replace(hWordMatch[0], ' ');
+      return { minutes: hVal * 60, remainingText: t };
+    }
+  }
+
+  var minMatch = t.match(/(?:^|\s)(?:f\u00fcr|fuer)?\s*(\d+)\s*minut(?:e|en)?(?=\s|$|[.,!?;:])/i);
+  if (minMatch) {
+    var mins = parseInt(minMatch[1], 10);
+    if (!isNaN(mins) && mins > 0) {
+      t = t.replace(minMatch[0], ' ');
+      return { minutes: mins, remainingText: t };
+    }
+  }
+
+  return { minutes: null, remainingText: t };
+}
+
+function parseDateAndTime(text, inheritedDurationMinutes) {
   var t = text;
   var now = new Date();
   var baseToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   var detectedDate = null;
   var detectedTime = null;
 
-  // 1. "in X Tagen" / "in X Wochen" (z. B. "in 2 Tagen einkaufen gehen")
+  var durRes = parseDurationMinutes(t);
+  t = durRes.remainingText;
+  var durationMinutes = durRes.minutes !== null ? durRes.minutes : (inheritedDurationMinutes || null);
+
+  // 1. "in X Tagen" / "in X Wochen"
   var inDaysMatch = t.match(/(?:^|\s)in\s+(\d+)\s+tag(?:en|e)?(?=\s|$|[.,!?;:])/i);
   if (inDaysMatch) {
     detectedDate = new Date(baseToday.getFullYear(), baseToday.getMonth(), baseToday.getDate() + parseInt(inDaysMatch[1], 10));
@@ -156,9 +205,9 @@ function parseDateAndTime(text) {
   }
 
   // 2. Relative Angaben: uebermorgen, morgen, heute
-  var regUebermorgen = new RegExp('(^|\\s)(\u00fcbermorgen|uebermorgen)(?=\\s|$|[.,!?;:])', 'gi');
-  var regMorgen = new RegExp('(^|\\s)morgen(?=\\s|$|[.,!?;:])', 'gi');
-  var regHeute = new RegExp('(^|\\s)heute(?=\\s|$|[.,!?;:])', 'gi');
+  var regUebermorgen = new RegExp('(^|\\s)(\u00fcbermorgen|uebermorgen)(?=\\s|$|[.,!?;:])', 'i');
+  var regMorgen = new RegExp('(^|\\s)morgen(?=\\s|$|[.,!?;:])', 'i');
+  var regHeute = new RegExp('(^|\\s)heute(?=\\s|$|[.,!?;:])', 'i');
 
   if (!detectedDate && regUebermorgen.test(t)) {
     detectedDate = new Date(baseToday.getFullYear(), baseToday.getMonth(), baseToday.getDate() + 2);
@@ -197,7 +246,7 @@ function parseDateAndTime(text) {
     }
   }
 
-  // 5. Monatsnamen (z. B. "5. Januar", "am 3. Maerz")
+  // 5. Monatsnamen
   var monate = [
     { name: 'januar|j\u00e4nner|jaenner', idx: 0 },
     { name: 'februar', idx: 1 },
@@ -230,7 +279,7 @@ function parseDateAndTime(text) {
     }
   }
 
-  // 6. Numerisches Datum (z. B. "28.12." oder "28.12.2026")
+  // 6. Numerisches Datum
   var dMatch = t.match(/(?:^|\s)(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?(?=\s|$|[.,!?;:])/);
   if (dMatch && !detectedDate) {
     var day = parseInt(dMatch[1], 10);
@@ -241,7 +290,7 @@ function parseDateAndTime(text) {
     t = t.replace(dMatch[0], ' ');
   }
 
-  // 7. Uhrzeit (z. B. "14:30", "14.30", "10 Uhr", "zehn Uhr")
+  // 7. Uhrzeit
   var timeMatch = t.match(/(?:^|\s)(?:um\s+)?(\d{1,2})[:.](\d{2})(?:\s*uhr)?(?=\s|$|[.,!?;:])/i);
   if (timeMatch) {
     var hh = parseInt(timeMatch[1], 10);
@@ -270,11 +319,53 @@ function parseDateAndTime(text) {
     }
   }
 
+  var endDateStr = null;
+  var endTimeStr = null;
+  if (detectedDate && detectedTime && durationMinutes) {
+    var tp = detectedTime.split(':').map(Number);
+    var startObj = new Date(detectedDate.getFullYear(), detectedDate.getMonth(), detectedDate.getDate(), tp[0], tp[1], 0);
+    var endObj = new Date(startObj.getTime() + durationMinutes * 60000);
+    endDateStr = toDateInput(endObj);
+    endTimeStr = pad2(endObj.getHours()) + ':' + pad2(endObj.getMinutes());
+  }
+
   return {
     cleanedTitle: cleanText(t),
     dateStr: detectedDate ? toDateInput(detectedDate) : null,
-    timeStr: detectedTime
+    timeStr: detectedTime,
+    endDateStr: endDateStr,
+    endTimeStr: endTimeStr,
+    durationMinutes: durationMinutes
   };
+}
+
+function parseAllSchedules(rawText) {
+  var segments = rawText
+    .split(/\s+(?:und|sowie|danach|anschlie\u00dfend|anschliessend)\s+|;\s*/i)
+    .map(function(s) { return s.trim(); })
+    .filter(function(s) { return s.length > 0; });
+
+  var events = [];
+  var sharedDuration = null;
+
+  // 1. Durchlauf
+  for (var i = 0; i < segments.length; i++) {
+    var p = parseDateAndTime(segments[i], sharedDuration);
+    if (p.durationMinutes && !sharedDuration) sharedDuration = p.durationMinutes;
+    events.push(p);
+  }
+
+  // 2. Pruef-/Nachbesserungsdurchlauf (z. B. wenn Dauer erst im 2. Segment stand oder Titel leer blieb)
+  for (var j = 0; j < events.length; j++) {
+    if (!events[j].durationMinutes && sharedDuration) {
+      events[j] = parseDateAndTime(segments[j], sharedDuration);
+    }
+    if (!events[j].cleanedTitle) {
+      events[j].cleanedTitle = 'Termin';
+    }
+  }
+
+  return events;
 }
 
 function stopTimer() {
@@ -295,6 +386,75 @@ function getEndTimeDefault(sTime) {
   var hh = parseInt(parts[0], 10);
   var mm = parseInt(parts[1], 10);
   return pad2((hh + 1) % 24) + ':' + pad2(mm);
+}
+
+function buildAndDownloadIcs(title, sDate, sTime, eDate, eTime) {
+  var cleanTitle = cleanText(title) || 'Termin';
+  var dtStart = '';
+  var dtEnd = '';
+  if (!sTime) {
+    dtStart = 'DTSTART;VALUE=DATE:' + formatIcsDate(sDate);
+    var parts = (eDate || sDate).split('-').map(Number);
+    var nextDay = new Date(parts[0], parts[1] - 1, parts[2] + 1);
+    dtEnd = 'DTEND;VALUE=DATE:' + formatIcsDate(toDateInput(nextDay));
+  } else {
+    dtStart = 'DTSTART:' + formatIcsDate(sDate, sTime);
+    dtEnd = 'DTEND:' + formatIcsDate(eDate || sDate, eTime || getEndTimeDefault(sTime));
+  }
+
+  var icsLines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Sprachnotiz//DE',
+    'BEGIN:VEVENT',
+    'SUMMARY:' + cleanTitle,
+    dtStart,
+    dtEnd,
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ];
+
+  var blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = cleanTitle.replace(/\s+/g, '_') + '.ics';
+  a.click();
+}
+
+function renderExtraEvents(events) {
+  extraEventsBox.innerHTML = '';
+  if (!events || events.length <= 1) {
+    extraEventsBox.classList.add('hidden');
+    return;
+  }
+  var heading = document.createElement('div');
+  heading.style.fontWeight = '700';
+  heading.style.marginBottom = '4px';
+  heading.textContent = 'Weitere erkannte Termine (2. Prueflauf):';
+  extraEventsBox.appendChild(heading);
+
+  for (var i = 1; i < events.length; i++) {
+    (function(ev) {
+      var row = document.createElement('div');
+      row.className = 'extra-item';
+      var info = document.createElement('span');
+      var evDate = ev.dateStr || startDate.value;
+      var evTime = ev.timeStr || startTime.value;
+      info.textContent = ev.cleanedTitle + ' — ' + evDate + (evTime ? ' ' + evTime : '') + (ev.endTimeStr ? ' bis ' + ev.endTimeStr : '');
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = '.ics';
+      btn.addEventListener('click', function() {
+        buildAndDownloadIcs(ev.cleanedTitle, evDate, evTime, ev.endDateStr || evDate, ev.endTimeStr || '');
+      });
+
+      row.appendChild(info);
+      row.appendChild(btn);
+      extraEventsBox.appendChild(row);
+    })(events[i]);
+  }
+  extraEventsBox.classList.remove('hidden');
 }
 
 function sendToCalendar() {
@@ -345,17 +505,30 @@ cancelTimerBtn.addEventListener('click', function() {
 });
 
 function applyTextAndSchedule(rawText, appendIfActive) {
-  var parsed = parseDateAndTime(rawText);
-  if (parsed.dateStr) startDate.value = parsed.dateStr;
-  if (parsed.timeStr) startTime.value = parsed.timeStr;
+  var events = parseAllSchedules(rawText);
+  var primary = events[0] || parseDateAndTime(rawText, null);
+
+  if (primary.dateStr) startDate.value = primary.dateStr;
+  if (primary.timeStr) startTime.value = primary.timeStr;
+  if (primary.endDateStr) {
+    endDate.value = primary.endDateStr;
+    endFields.classList.remove('hidden');
+    toggleEndBtn.textContent = 'Ende-Datum & Ende-Zeit ausblenden';
+  }
+  if (primary.endTimeStr) {
+    endTime.value = primary.endTimeStr;
+    endFields.classList.remove('hidden');
+    toggleEndBtn.textContent = 'Ende-Datum & Ende-Zeit ausblenden';
+  }
 
   var existing = titleInput.value.trim();
   if (appendIfActive && existing) {
-    titleInput.value = cleanText(existing + ' ' + parsed.cleanedTitle);
+    titleInput.value = cleanText(existing + ' ' + primary.cleanedTitle);
   } else {
-    titleInput.value = parsed.cleanedTitle || cleanText(rawText);
+    titleInput.value = primary.cleanedTitle || cleanText(rawText);
   }
 
+  renderExtraEvents(events);
   start10SecTimer();
 }
 
@@ -371,7 +544,11 @@ clearBtn.addEventListener('click', function() {
   stopTimer();
   titleInput.value = '';
   startTime.value = '';
+  endDate.value = '';
+  endTime.value = '';
   startDate.value = toDateInput(new Date());
+  extraEventsBox.innerHTML = '';
+  extraEventsBox.classList.add('hidden');
   statusText.textContent = '';
 });
 
@@ -388,44 +565,9 @@ gcalBtn.addEventListener('click', function() {
 
 icsBtn.addEventListener('click', function() {
   stopTimer();
-  var title = cleanText(titleInput.value) || 'Termin';
-  var sDate = startDate.value;
-  var sTime = startTime.value;
-  var eDate = endDate.value || sDate;
-  var eTime = endTime.value;
-
-  var dtStart = '';
-  var dtEnd = '';
-  if (!sTime) {
-    dtStart = 'DTSTART;VALUE=DATE:' + formatIcsDate(sDate);
-    var parts = eDate.split('-').map(Number);
-    var nextDay = new Date(parts[0], parts[1] - 1, parts[2] + 1);
-    dtEnd = 'DTEND;VALUE=DATE:' + formatIcsDate(toDateInput(nextDay));
-  } else {
-    dtStart = 'DTSTART:' + formatIcsDate(sDate, sTime);
-    dtEnd = 'DTEND:' + formatIcsDate(eDate, eTime || getEndTimeDefault(sTime));
-  }
-
-  var icsLines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Sprachnotiz//DE',
-    'BEGIN:VEVENT',
-    'SUMMARY:' + title,
-    dtStart,
-    dtEnd,
-    'END:VEVENT',
-    'END:VCALENDAR'
-  ];
-
-  var blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = title.replace(/\s+/g, '_') + '.ics';
-  a.click();
+  buildAndDownloadIcs(titleInput.value, startDate.value, startTime.value, endDate.value, endTime.value);
 });
 
-// Spracherkennung (Browser Web Speech API)
 var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 var recognition = null;
 var isRecording = false;
