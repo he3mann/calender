@@ -2,8 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sprachnotiz &amp; Kalender</title>
+<title>Sprachnotiz & Kalender</title>
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 20px auto; padding: 16px; background: #f4f6f9; color: #222; }
   .card { background: #fff; padding: 18px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 16px; }
@@ -13,18 +12,20 @@
   .row { display: flex; gap: 12px; flex-wrap: wrap; }
   .row > div { flex: 1; min-width: 150px; }
   .btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-  button { padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.95rem; font-weight: 600; background: #e2e8f0; color: #1e293b; transition: 0.15s; }
+  button { padding: 8px 14px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; background: #e2e8f0; color: #1e293b; transition: 0.15s; }
   button:hover { background: #cbd5e1; }
   button.primary { background: #2563eb; color: #fff; }
   button.primary:hover { background: #1d4ed8; }
-  button.accent { background: #0f766e; color: #fff; }
-  button.accent:hover { background: #115e59; }
+  button.danger { background: #ef4444; color: #fff; }
   button.recording { background: #dc2626; color: #fff; animation: pulse 1.2s infinite; }
   @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.65; } 100% { opacity: 1; } }
-  .timer-bar { height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-top: 12px; }
+  .timer-bar { height: 6px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-top: 10px; display: none; }
   .timer-fill { height: 100%; background: #f59e0b; width: 100%; transition: width 0.2s linear; }
-  .timer-text { font-size: 0.9rem; color: #b45309; margin-top: 6px; font-weight: 600; }
-  .status { font-size: 0.85rem; color: #475569; margin-top: 8px; min-height: 1.2em; }
+  .timer-text { font-size: 0.85rem; color: #b45309; margin-top: 4px; font-weight: 600; }
+  .note-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; gap: 10px; }
+  .note-item label { margin: 0; font-weight: 400; display: flex; align-items: center; gap: 8px; flex: 1; cursor: pointer; }
+  .note-done { text-decoration: line-through; color: #888; }
+  .note-meta { font-size: 0.8rem; color: #64748b; }
   .hint { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
   .hidden { display: none; }
 </style>
@@ -32,25 +33,22 @@
 <body>
 
 <div class="card">
-  <h2>Sprach-Kalendereintrag</h2>
-  <div class="hint">Ohne Start-Uhrzeit wird automatisch ein Ganztagstermin erstellt. Beispiel: <strong>einkaufen morgen</strong> wird zu <strong>Einkaufen</strong> mit dem morgigen Datum.</div>
+  <h2>Sprachnotiz &amp; Kalendereintrag</h2>
+  <div class="hint">Ohne Start-Uhrzeit wird automatisch ein Ganztagstermin erstellt.</div>
 
   <label for="titleInput">Text / Titel:</label>
-  <input type="text" id="titleInput" placeholder="z. B. einkaufen morgen oder montag 14:30 rueckruf...">
+  <input type="text" id="titleInput" placeholder="z. B. Rückruf / Termin / Einkaufen...">
 
   <div class="btn-group">
-    <button id="micBtn" type="button" class="primary">Sprechen</button>
-    <button id="parseBtn" type="button" class="accent">Text auswerten &amp; 10s-Timer</button>
-    <button id="copyBtn" type="button">Kopieren</button>
-    <button id="clearBtn" type="button">Leeren</button>
+    <button id="micBtn" class="primary">🎤 Sprechen</button>
+    <button id="copyBtn">📋 Kopieren</button>
+    <button id="saveBtn">＋ Speichern (Notiz)</button>
   </div>
 
-  <div id="statusText" class="status"></div>
-
   <div id="timerBox" class="hidden">
-    <div class="timer-bar"><div id="timerFill" class="timer-fill"></div></div>
-    <div class="timer-text" id="timerText">Noch 10 Sekunden... Nochmal Sprechen druecken zum Erweitern.</div>
-    <button id="cancelTimerBtn" type="button" style="margin-top:6px; font-size:0.85rem; padding:6px 12px;">Timer stoppen</button>
+    <div class="timer-bar" style="display:block;"><div id="timerFill" class="timer-fill"></div></div>
+    <div class="timer-text" id="timerText">Noch 10 Sekunden für Zusätze... (einfach tippen oder weitersprechen)</div>
+    <button id="cancelTimerBtn" style="margin-top:6px; font-size:0.8rem; padding:4px 10px;">Timer stoppen</button>
   </div>
 
   <div class="row" style="margin-top:10px;">
@@ -76,115 +74,124 @@
   </div>
 
   <div class="btn-group">
-    <button id="gcalBtn" type="button" class="primary">Im Google Kalender speichern</button>
-    <button id="icsBtn" type="button">.ics-Datei herunterladen</button>
-    <button id="toggleEndBtn" type="button">Ende-Datum &amp; Ende-Zeit einblenden</button>
+    <button id="gcalBtn" class="primary">Im Google Kalender speichern</button>
+    <button id="icsBtn">.ics-Datei herunterladen</button>
+    <button id="toggleEndBtn">Ende-Datum &amp; Ende-Zeit einblenden</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Gespeicherte Notizen</h2>
+  <div id="notesList"><p class="hint">- Noch keine Notizen gespeichert.</p></div>
+  <div class="btn-group">
+    <button id="deleteDoneBtn" class="danger">Abgehakte löschen</button>
   </div>
 </div>
 
 <script>
-var titleInput = document.getElementById('titleInput');
-var startDate = document.getElementById('startDate');
-var startTime = document.getElementById('startTime');
-var endDate = document.getElementById('endDate');
-var endTime = document.getElementById('endTime');
-var endFields = document.getElementById('endFields');
-var toggleEndBtn = document.getElementById('toggleEndBtn');
-var micBtn = document.getElementById('micBtn');
-var parseBtn = document.getElementById('parseBtn');
-var copyBtn = document.getElementById('copyBtn');
-var clearBtn = document.getElementById('clearBtn');
-var gcalBtn = document.getElementById('gcalBtn');
-var icsBtn = document.getElementById('icsBtn');
-var timerBox = document.getElementById('timerBox');
-var timerFill = document.getElementById('timerFill');
-var timerText = document.getElementById('timerText');
-var cancelTimerBtn = document.getElementById('cancelTimerBtn');
-var statusText = document.getElementById('statusText');
+const titleInput = document.getElementById('titleInput');
+const startDate = document.getElementById('startDate');
+const startTime = document.getElementById('startTime');
+const endDate = document.getElementById('endDate');
+const endTime = document.getElementById('endTime');
+const endFields = document.getElementById('endFields');
+const toggleEndBtn = document.getElementById('toggleEndBtn');
+const micBtn = document.getElementById('micBtn');
+const copyBtn = document.getElementById('copyBtn');
+const saveBtn = document.getElementById('saveBtn');
+const gcalBtn = document.getElementById('gcalBtn');
+const icsBtn = document.getElementById('icsBtn');
+const notesList = document.getElementById('notesList');
+const deleteDoneBtn = document.getElementById('deleteDoneBtn');
+const timerBox = document.getElementById('timerBox');
+const timerFill = document.getElementById('timerFill');
+const timerText = document.getElementById('timerText');
+const cancelTimerBtn = document.getElementById('cancelTimerBtn');
 
-var countdownInterval = null;
-var countdownLeft = 0;
-var timerActive = false;
+let notes = JSON.parse(localStorage.getItem('sprachnotizen_v1') || '[]');
+let countdownInterval = null;
+let countdownLeft = 0;
 
-function pad2(num) {
-  return String(num).padStart(2, '0');
-}
-
+// Heutiges Datum setzen
 function toDateInput(d) {
-  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
-
 startDate.value = toDateInput(new Date());
 
+// 1. Text bereinigen: Wiederholungen entfernen & Anfang großschreiben
 function cleanText(raw) {
-  var words = raw.trim().split(/\s+/);
-  var filtered = [];
-  for (var i = 0; i < words.length; i++) {
-    var curr = words[i].toLowerCase().replace(/[.,!?;:]/g, '');
-    var prev = i > 0 ? words[i - 1].toLowerCase().replace(/[.,!?;:]/g, '') : '';
-    if (curr && curr === prev) continue;
+  let words = raw.trim().split(/\s+/);
+  let filtered = [];
+  for (let i = 0; i < words.length; i++) {
+    const curr = words[i].toLowerCase().replace(/[.,!?;:]/g, '');
+    const prev = i > 0 ? words[i - 1].toLowerCase().replace(/[.,!?;:]/g, '') : '';
+    if (curr && curr === prev) continue; // doppelte direkte Wörter rauswerfen
     filtered.push(words[i]);
   }
-  var res = filtered.join(' ').trim();
+  let res = filtered.join(' ').trim();
   if (res.length > 0) {
     res = res.charAt(0).toUpperCase() + res.slice(1);
   }
   return res;
 }
 
+// 2. Datum & Uhrzeit aus gesprochenem Text erkennen
 function parseDateAndTime(text) {
-  var t = text;
-  var now = new Date();
-  var detectedDate = null;
-  var detectedTime = null;
+  let t = text;
+  const now = new Date();
+  let detectedDate = null;
+  let detectedTime = null;
 
-  var regUebermorgen = new RegExp('\\b(\u00fcbermorgen|uebermorgen)\\b', 'gi');
-  var regMorgen = /\bmorgen\b/gi;
-  var regHeute = /\bheute\b/gi;
-
-  if (regUebermorgen.test(t)) {
-    detectedDate = new Date(now.getTime());
+  // Relative Tage
+  if (/\bübermorgen\b/i.test(t)) {
+    detectedDate = new Date(now);
     detectedDate.setDate(now.getDate() + 2);
-    t = t.replace(regUebermorgen, '');
-  } else if (regMorgen.test(t)) {
-    detectedDate = new Date(now.getTime());
+    t = t.replace(/\bübermorgen\b/gi, '');
+  } else if (/\bmorgen\b/i.test(t)) {
+    detectedDate = new Date(now);
     detectedDate.setDate(now.getDate() + 1);
-    t = t.replace(regMorgen, '');
-  } else if (regHeute.test(t)) {
-    detectedDate = new Date(now.getTime());
-    t = t.replace(regHeute, '');
+    t = t.replace(/\bmorgen\b/gi, '');
+  } else if (/\bheute\b/i.test(t)) {
+    detectedDate = new Date(now);
+    t = t.replace(/\bheute\b/gi, '');
   }
 
-  var wochentage = ['sonntag', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag'];
+  // Wochentage
+  const wochentage = ['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
   if (!detectedDate) {
-    for (var i = 0; i < wochentage.length; i++) {
-      var regDay = new RegExp('\\b(am\\s+)?' + wochentage[i] + '\\b', 'i');
-      if (regDay.test(t)) {
-        detectedDate = new Date(now.getTime());
-        var diff = (i - now.getDay() + 7) % 7;
+    for (let i = 0; i < wochentage.length; i++) {
+      const reg = new RegExp('\\b(am\\s+)?' + wochentage[i] + '\\b', 'i');
+      if (reg.test(t)) {
+        detectedDate = new Date(now);
+        let diff = (i - now.getDay() + 7) % 7;
         if (diff === 0) diff = 7;
         detectedDate.setDate(now.getDate() + diff);
-        t = t.replace(regDay, '');
+        t = t.replace(reg, '');
         break;
       }
     }
   }
 
-  var dMatch = t.match(/\b(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?\b/);
+  // Datum DD.MM. oder DD.MM.YYYY
+  const dMatch = t.match(/\b(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?\b/);
   if (dMatch && !detectedDate) {
-    var day = parseInt(dMatch[1], 10);
-    var mon = parseInt(dMatch[2], 10) - 1;
-    var yr = dMatch[3] ? parseInt(dMatch[3], 10) : now.getFullYear();
+    const day = parseInt(dMatch[1], 10);
+    const mon = parseInt(dMatch[2], 10) - 1;
+    let yr = dMatch[3] ? parseInt(dMatch[3], 10) : now.getFullYear();
     if (yr < 100) yr += 2000;
     detectedDate = new Date(yr, mon, day);
     t = t.replace(dMatch[0], '');
   }
 
-  var timeMatch = t.match(/\b(\d{1,2})[:.](\d{2})\s*(uhr)?\b/i) || t.match(/\b(\d{1,2})\s*uhr\b/i);
+  // Uhrzeit HH:MM oder HH Uhr
+  const timeMatch = t.match(/\b(\d{1,2})[:.](\d{2})\s*(uhr)?\b/i) || t.match(/\b(\d{1,2})\s*uhr\b/i);
   if (timeMatch) {
-    var hh = pad2(timeMatch[1]);
-    var mm = timeMatch[2] && !isNaN(timeMatch[2]) ? pad2(timeMatch[2]) : '00';
-    detectedTime = hh + ':' + mm;
+    const hh = String(timeMatch[1]).padStart(2, '0');
+    const mm = timeMatch[2] && !isNaN(timeMatch[2]) ? String(timeMatch[2]).padStart(2, '0') : '00';
+    detectedTime = `${hh}:${mm}`;
     t = t.replace(timeMatch[0], '');
   }
 
@@ -195,173 +202,37 @@ function parseDateAndTime(text) {
   };
 }
 
-function stopTimer() {
-  if (countdownInterval) clearInterval(countdownInterval);
-  countdownInterval = null;
-  timerActive = false;
-  timerBox.classList.add('hidden');
-}
-
-function formatIcsDate(dateStr, timeStr) {
-  var d = dateStr.replace(/-/g, '');
-  if (!timeStr) return d;
-  return d + 'T' + timeStr.replace(/:/g, '') + '00';
-}
-
-function getEndTimeDefault(sTime) {
-  var parts = sTime.split(':');
-  var hh = parseInt(parts[0], 10);
-  var mm = parseInt(parts[1], 10);
-  return pad2((hh + 1) % 24) + ':' + pad2(mm);
-}
-
-function sendToCalendar() {
-  var titleVal = cleanText(titleInput.value);
-  if (!titleVal) {
-    statusText.textContent = 'Kein Text vorhanden.';
-    return;
-  }
-  var title = encodeURIComponent(titleVal);
-  var sDate = startDate.value;
-  var sTime = startTime.value;
-  var dates = '';
-  if (!sTime) {
-    var nextDay = new Date(sDate);
-    nextDay.setDate(nextDay.getDate() + 1);
-    dates = formatIcsDate(sDate) + '/' + formatIcsDate(toDateInput(nextDay));
-  } else {
-    var eTime = endTime.value || getEndTimeDefault(sTime);
-    dates = formatIcsDate(sDate, sTime) + '/' + formatIcsDate(endDate.value || sDate, eTime);
-  }
-  statusText.textContent = 'Wird an Google Kalender gesendet: ' + titleVal + ' (' + sDate + (sTime ? ' ' + sTime : ' Ganztag') + ')';
-  window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + title + '&dates=' + dates, '_blank');
-}
-
+// 3. 10-Sekunden-Countdown starten
 function start10SecTimer() {
   stopTimer();
   countdownLeft = 10;
-  timerActive = true;
   timerBox.classList.remove('hidden');
   timerFill.style.width = '100%';
-  timerText.textContent = 'Noch ' + countdownLeft + ' Sekunden. Nochmal Sprechen druecken zum Erweitern.';
+  timerText.textContent = `Noch ${countdownLeft} Sekunden für Zusätze...`;
 
-  countdownInterval = setInterval(function() {
+  countdownInterval = setInterval(() => {
     countdownLeft -= 1;
     timerFill.style.width = (countdownLeft * 10) + '%';
     if (countdownLeft > 0) {
-      timerText.textContent = 'Noch ' + countdownLeft + ' Sekunden. Nochmal Sprechen druecken zum Erweitern.';
+      timerText.textContent = `Noch ${countdownLeft} Sekunden für Zusätze...`;
     } else {
       stopTimer();
-      sendToCalendar();
+      saveCurrentNote();
     }
   }, 1000);
 }
 
-cancelTimerBtn.addEventListener('click', function() {
-  stopTimer();
-  statusText.textContent = 'Timer gestoppt. Du kannst manuell anpassen oder senden.';
-});
-
-function applyTextAndSchedule(rawText, appendIfActive) {
-  var parsed = parseDateAndTime(rawText);
-  if (parsed.dateStr) startDate.value = parsed.dateStr;
-  if (parsed.timeStr) startTime.value = parsed.timeStr;
-
-  var existing = titleInput.value.trim();
-  if (appendIfActive && existing) {
-    titleInput.value = cleanText(existing + ' ' + parsed.cleanedTitle);
-  } else {
-    titleInput.value = parsed.cleanedTitle || cleanText(rawText);
-  }
-
-  start10SecTimer();
+function stopTimer() {
+  if (countdownInterval) clearInterval(countdownInterval);
+  countdownInterval = null;
+  timerBox.classList.add('hidden');
 }
+cancelTimerBtn.addEventListener('click', stopTimer);
 
-parseBtn.addEventListener('click', function() {
-  if (!titleInput.value.trim()) return;
-  applyTextAndSchedule(titleInput.value, false);
-});
-
-titleInput.addEventListener('keydown', function(e) {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    if (!titleInput.value.trim()) return;
-    applyTextAndSchedule(titleInput.value, false);
-  }
-});
-
-clearBtn.addEventListener('click', function() {
-  stopTimer();
-  titleInput.value = '';
-  startTime.value = '';
-  startDate.value = toDateInput(new Date());
-  statusText.textContent = '';
-});
-
-copyBtn.addEventListener('click', function() {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(titleInput.value);
-  } else {
-    titleInput.select();
-    document.execCommand('copy');
-  }
-  statusText.textContent = 'Text kopiert.';
-});
-
-toggleEndBtn.addEventListener('click', function() {
-  var hidden = endFields.classList.toggle('hidden');
-  toggleEndBtn.textContent = hidden ? 'Ende-Datum & Ende-Zeit einblenden' : 'Ende-Datum & Ende-Zeit ausblenden';
-});
-
-gcalBtn.addEventListener('click', function() {
-  stopTimer();
-  sendToCalendar();
-});
-
-icsBtn.addEventListener('click', function() {
-  stopTimer();
-  var title = cleanText(titleInput.value) || 'Termin';
-  var sDate = startDate.value;
-  var sTime = startTime.value;
-  var eDate = endDate.value || sDate;
-  var eTime = endTime.value;
-
-  var dtStart = '';
-  var dtEnd = '';
-  if (!sTime) {
-    dtStart = 'DTSTART;VALUE=DATE:' + formatIcsDate(sDate);
-    var nextDay = new Date(eDate);
-    nextDay.setDate(nextDay.getDate() + 1);
-    dtEnd = 'DTEND;VALUE=DATE:' + formatIcsDate(toDateInput(nextDay));
-  } else {
-    dtStart = 'DTSTART:' + formatIcsDate(sDate, sTime);
-    dtEnd = 'DTEND:' + formatIcsDate(eDate, eTime || getEndTimeDefault(sTime));
-  }
-
-  var icsLines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Sprachnotiz//DE',
-    'BEGIN:VEVENT',
-    'SUMMARY:' + title,
-    dtStart,
-    dtEnd,
-    'END:VEVENT',
-    'END:VCALENDAR'
-  ];
-
-  var blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = title.replace(/\s+/g, '_') + '.ics';
-  a.click();
-});
-
-// Spracherkennung (Browser Web Speech API)
-var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-var recognition = null;
-var isRecording = false;
-var shouldAppend = false;
+// 4. Spracherkennung (Web Speech API)
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+let isRecording = false;
 
 if (SpeechRecognition) {
   recognition = new SpeechRecognition();
@@ -369,51 +240,565 @@ if (SpeechRecognition) {
   recognition.interimResults = false;
   recognition.continuous = false;
 
-  recognition.onstart = function() {
+  recognition.onstart = () => {
     isRecording = true;
     micBtn.classList.add('recording');
-    micBtn.textContent = 'Aufnahme laeuft...';
-    statusText.textContent = shouldAppend ? 'Sprich deinen Zusatz ein...' : 'Sprich deinen Termin ein...';
+    micBtn.textContent = '⏹ Stoppen...';
+    stopTimer();
   };
 
-  recognition.onend = function() {
+  recognition.onend = () => {
     isRecording = false;
     micBtn.classList.remove('recording');
-    micBtn.textContent = 'Sprechen';
+    micBtn.textContent = '🎤 Sprechen';
   };
 
-  recognition.onerror = function(e) {
-    isRecording = false;
-    micBtn.classList.remove('recording');
-    micBtn.textContent = 'Sprechen';
-    statusText.textContent = 'Sprachfehler: ' + e.error + '. Nutze alternativ Win + H im Textfeld.';
-  };
+  recognition.onresult = (e) => {
+    const transcript = e.results[0][0].transcript;
+    const parsed = parseDateAndTime(transcript);
 
-  recognition.onresult = function(e) {
-    var transcript = e.results[0][0].transcript;
-    statusText.textContent = 'Erkannt: ' + transcript;
-    applyTextAndSchedule(transcript, shouldAppend);
+    if (parsed.dateStr) startDate.value = parsed.dateStr;
+    if (parsed.timeStr) startTime.value = parsed.timeStr;
+
+    const currentVal = titleInput.value.trim();
+    if (currentVal && timerBox.classList.contains('hidden') === false) {
+      // Wenn im 10s-Fenster weitergesprochen wird -> anhängen
+      titleInput.value = cleanText(currentVal + ' ' + parsed.cleanedTitle);
+    } else {
+      titleInput.value = parsed.cleanedTitle || cleanText(transcript);
+    }
+
+    start10SecTimer();
   };
 }
 
-micBtn.addEventListener('click', function() {
+micBtn.addEventListener('click', () => {
   if (!recognition) {
-    statusText.textContent = 'Browser-Spracherkennung nicht verfuegbar. Nutze Win + H im Textfeld.';
-    titleInput.focus();
+    alert('Spracherkennung wird von diesem Browser nicht unterstützt (bitte Edge oder Chrome nutzen).');
     return;
   }
-  if (isRecording) {
-    recognition.stop();
-    return;
-  }
-  shouldAppend = timerActive;
-  stopTimer();
-  try {
-    recognition.start();
-  } catch (err) {
-    statusText.textContent = 'Konnte Aufnahme nicht starten.';
-  }
+  if (isRecording) recognition.stop();
+  else recognition.start();
 });
+
+// 5. Notizen speichern & anzeigen
+function renderNotes() {
+  if (notes.length === 0) {
+    notesList.innerHTML = '<p class="hint">- Noch keine Notizen gespeichert.</p>';
+    return;
+  }
+  notesList.innerHTML = '';
+  notes.forEach((n, idx) => {
+    const div = document.createElement('div');
+    div.className = 'note-item';
+    const meta = n.time ? `${n.date} um ${n.time}` : `${n.date} (Ganztag)`;
+    div.innerHTML = `
+      <label class="${n.done ? 'note-done' : ''}">
+        <input type="checkbox" ${n.done ? 'checked' : ''} data-idx="${idx}">
+        <span><strong>${n.title}</strong><br><span class="note-meta">${meta}</span></span>
+      </label>
+    `;
+    div.querySelector('input').addEventListener('change', (e) => {
+      notes[idx].done = e.target.checked;
+      saveNotesToStorage();
+      renderNotes();
+    });
+    notesList.appendChild(div);
+  });
+}
+
+function saveNotesToStorage() {
+  localStorage.setItem('sprachnotizen_v1', JSON.stringify(notes));
+}
+
+function saveCurrentNote() {
+  const title = cleanText(titleInput.value);
+  if (!title) return;
+  notes.unshift({
+    title,
+    date: startDate.value,
+    time: startTime.value || '',
+    done: false
+  });
+  saveNotesToStorage();
+  renderNotes();
+}
+
+saveBtn.addEventListener('click', () => {
+  stopTimer();
+  saveCurrentNote();
+});
+
+copyBtn.addEventListener('click', () => {
+  navigator.clipboard.writeText(titleInput.value);
+});
+
+deleteDoneBtn.addEventListener('click', () => {
+  notes = notes.filter(n => !n.done);
+  saveNotesToStorage();
+  renderNotes();
+});
+
+toggleEndBtn.addEventListener('click', () => {
+  const hidden = endFields.classList.toggle('hidden');
+  toggleEndBtn.textContent = hidden ? 'Ende-Datum & Ende-Zeit einblenden' : 'Ende-Datum & Ende-Zeit ausblenden';
+});
+
+// 6. Kalender-Export (.ics & Google Kalender)
+function formatIcsDate(dateStr, timeStr) {
+  const d = dateStr.replace(/-/g, '');
+  if (!timeStr) return d;
+  return d + 'T' + timeStr.replace(/:/g, '') + '00';
+}
+
+icsBtn.addEventListener('click', () => {
+  const title = cleanText(titleInput.value) || 'Termin';
+  const sDate = startDate.value;
+  const sTime = startTime.value;
+  const eDate = endDate.value || sDate;
+  const eTime = endTime.value;
+
+  let dtStart, dtEnd;
+  if (!sTime) {
+    // Ganztagstermin
+    dtStart = `DTSTART;VALUE=DATE:${formatIcsDate(sDate)}`;
+    const nextDay = new Date(eDate);
+    nextDay.setDate(nextDay.getDate() + 1);
+    dtEnd = `DTEND;VALUE=DATE:${formatIcsDate(toDateInput(nextDay))}`;
+  } else {
+    dtStart = `DTSTART:${formatIcsDate(sDate, sTime)}`;
+    const endT = eTime || (() => {
+      const [hh, mm] = sTime.split(':').map(Number);
+      return `${String((hh + 1) % 24).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    })();
+    dtEnd = `DTEND:${formatIcsDate(eDate, endT)}`;
+  }
+
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Sprachnotiz//DE',
+    'BEGIN:VEVENT',
+    `SUMMARY:${title}`,
+    dtStart,
+    dtEnd,
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${title.replace(/\s+/g, '_')}.ics`;
+  a.click();
+});
+
+gcalBtn.addEventListener('click', () => {
+  const title = encodeURIComponent(cleanText(titleInput.value) || 'Termin');
+  const sDate = startDate.value;
+  const sTime = startTime.value;
+  let dates;
+  if (!sTime) {
+    const nextDay = new Date(sDate);
+    nextDay.setDate(nextDay.getDate() + 1);
+    dates = `${formatIcsDate(sDate)}/${formatIcsDate(toDateInput(nextDay))}`;
+  } else {
+    const [hh, mm] = sTime.split(':').map(Number);
+    const eTime = endTime.value || `${String((hh + 1) % 24).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    dates = `${formatIcsDate(sDate, sTime)}/${formatIcsDate(endDate.value || sDate, eTime)}`;
+  }
+  window.open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}`, '_blank');
+});
+
+renderNotes();
 </script>
 </body>
 </html>
+So funktioniert es im Alltag
+„einkaufen einkaufen morgen“ → Titel wird zu Einkaufen, Start-Datum springt automatisch auf 28.12.2026, Uhrzeit bleibt leer (Ganztagstermin).
+
+„montag 14:30 rückruf müller“ → Titel wird zu Rückruf müller, Datum springt auf den kommenden Montag, Uhrzeit auf 14:30.
+
+10-Sekunden-Fenster: Nach jeder Spracheingabe läuft oben ein gelber Balken über 10 Sekunden. In dieser Zeit kannst du einfach noch etwas dazutippen oder erneut auf Sprechen klicken, um etwas anzuhängen. Danach wird der Eintrag automatisch in den gespeicherten Notizen abgelegt.
+
+nur senden an he3mann@gmail.com kalender weiterleiten das funkt ja schon
+
+Ich habe diese E-Mail für dich entworfen.
+
+
+Gmail
+An: he3mann@gmail.com
+
+
+Betreff: Sprachnotiz & Kalender - All-in-One HTML
+
+Hallo,
+
+hier ist der All-in-One-Code fuer die kombinierte Sprachnotiz- und Kalender-App (Sprachnotiz_Kalender.html).
+Einfach als .txt-Datei speichern, in .html umbenennen und in Edge oder Chrome oeffnen.
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Sprachnotiz & Kalender</title>
+<style>
+body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 20px auto; padding: 16px; background: #f4f6f9; color: #222; }
+.card { background: #fff; padding: 18px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 16px; }
+h2 { margin-top: 0; font-size: 1.25rem; }
+label { display: block; font-size: 0.9rem; font-weight: 600; margin-top: 10px; margin-bottom: 4px; }
+input[type="text"], input[type="date"], input[type="time"] { width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 0.95rem; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row > div { flex: 1; min-width: 150px; }
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+button { padding: 8px 14px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; background: #e2e8f0; color: #1e293b; transition: 0.15s; }
+button:hover { background: #cbd5e1; }
+button.primary { background: #2563eb; color: #fff; }
+button.primary:hover { background: #1d4ed8; }
+button.danger { background: #ef4444; color: #fff; }
+button.recording { background: #dc2626; color: #fff; animation: pulse 1.2s infinite; }
+@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.65; } 100% { opacity: 1; } }
+.timer-bar { height: 6px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-top: 10px; display: none; }
+.timer-fill { height: 100%; background: #f59e0b; width: 100%; transition: width 0.2s linear; }
+.timer-text { font-size: 0.85rem; color: #b45309; margin-top: 4px; font-weight: 600; }
+.note-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; gap: 10px; }
+.note-item label { margin: 0; font-weight: 400; display: flex; align-items: center; gap: 8px; flex: 1; cursor: pointer; }
+.note-done { text-decoration: line-through; color: #888; }
+.note-meta { font-size: 0.8rem; color: #64748b; }
+.hint { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div class="card">
+<h2>Sprachnotiz &amp; Kalendereintrag</h2>
+<div class="hint">Ohne Start-Uhrzeit wird automatisch ein Ganztagstermin erstellt.</div>
+
+<label for="titleInput">Text / Titel:</label>
+<input type="text" id="titleInput" placeholder="z. B. Rueckruf / Termin / Einkaufen...">
+
+<div class="btn-group">
+<button id="micBtn" class="primary">Sprechen</button>
+<button id="copyBtn">Kopieren</button>
+<button id="saveBtn">Speichern (Notiz)</button>
+</div>
+
+<div id="timerBox" class="hidden">
+<div class="timer-bar" style="display:block;"><div id="timerFill" class="timer-fill"></div></div>
+<div class="timer-text" id="timerText">Noch 10 Sekunden fuer Zusaetze... (einfach tippen oder weitersprechen)</div>
+<button id="cancelTimerBtn" style="margin-top:6px; font-size:0.8rem; padding:4px 10px;">Timer stoppen</button>
+</div>
+
+<div class="row" style="margin-top:10px;">
+<div>
+<label for="startDate">Start-Datum:</label>
+<input type="date" id="startDate">
+</div>
+<div>
+<label for="startTime">Start-Uhrzeit (optional):</label>
+<input type="time" id="startTime">
+</div>
+</div>
+
+<div id="endFields" class="row hidden">
+<div>
+<label for="endDate">Ende-Datum:</label>
+<input type="date" id="endDate">
+</div>
+<div>
+<label for="endTime">Ende-Zeit (optional):</label>
+<input type="time" id="endTime">
+</div>
+</div>
+
+<div class="btn-group">
+<button id="gcalBtn" class="primary">Im Google Kalender speichern</button>
+<button id="icsBtn">.ics-Datei herunterladen</button>
+<button id="toggleEndBtn">Ende-Datum &amp; Ende-Zeit einblenden</button>
+</div>
+</div>
+
+<div class="card">
+<h2>Gespeicherte Notizen</h2>
+<div id="notesList"><p class="hint">- Noch keine Notizen gespeichert.</p></div>
+<div class="btn-group">
+<button id="deleteDoneBtn" class="danger">Abgehakte loeschen</button>
+</div>
+</div>
+
+<script>
+const titleInput = document.getElementById('titleInput');
+const startDate = document.getElementById('startDate');
+const startTime = document.getElementById('startTime');
+const endDate = document.getElementById('endDate');
+const endTime = document.getElementById('endTime');
+const endFields = document.getElementById('endFields');
+const toggleEndBtn = document.getElementById('toggleEndBtn');
+const micBtn = document.getElementById('micBtn');
+const copyBtn = document.getElementById('copyBtn');
+const saveBtn = document.getElementById('saveBtn');
+const gcalBtn = document.getElementById('gcalBtn');
+const icsBtn = document.getElementById('icsBtn');
+const notesList = document.getElementById('notesList');
+const deleteDoneBtn = document.getElementById('deleteDoneBtn');
+const timerBox = document.getElementById('timerBox');
+const timerFill = document.getElementById('timerFill');
+const timerText = document.getElementById('timerText');
+const cancelTimerBtn = document.getElementById('cancelTimerBtn');
+
+let notes = JSON.parse(localStorage.getItem('sprachnotizen_v1') || '[]');
+let countdownInterval = null;
+let countdownLeft = 0;
+
+function toDateInput(d) {
+const y = d.getFullYear();
+const m = String(d.getMonth() + 1).padStart(2, '0');
+const day = String(d.getDate()).padStart(2, '0');
+return y + '-' + m + '-' + day;
+}
+startDate.value = toDateInput(new Date());
+
+function cleanText(raw) {
+let words = raw.trim().split(/\s+/);
+let filtered = [];
+for (let i = 0; i < words.length; i++) {
+const curr = words[i].toLowerCase().replace(/[.,!?;:]/g, '');
+const prev = i > 0 ? words[i - 1].toLowerCase().replace(/[.,!?;:]/g, '') : '';
+if (curr && curr === prev) continue;
+filtered.push(words[i]);
+}
+let res = filtered.join(' ').trim();
+if (res.length > 0) {
+res = res.charAt(0).toUpperCase() + res.slice(1);
+}
+return res;
+}
+
+function parseDateAndTime(text) {
+let t = text;
+const now = new Date();
+let detectedDate = null;
+let detectedTime = null;
+
+if (/\bübermorgen\b/i.test(t)) {
+detectedDate = new Date(now);
+detectedDate.setDate(now.getDate() + 2);
+t = t.replace(/\bübermorgen\b/gi, '');
+} else if (/\bmorgen\b/i.test(t)) {
+detectedDate = new Date(now);
+detectedDate.setDate(now.getDate() + 1);
+t = t.replace(/\bmorgen\b/gi, '');
+} else if (/\bheute\b/i.test(t)) {
+detectedDate = new Date(now);
+t = t.replace(/\bheute\b/gi, '');
+}
+
+const wochentage = ['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
+if (!detectedDate) {
+for (let i = 0; i < wochentage.length; i++) {
+const reg = new RegExp('\\b(am\\s+)?' + wochentage[i] + '\\b', 'i');
+if (reg.test(t)) {
+detectedDate = new Date(now);
+let diff = (i - now.getDay() + 7) % 7;
+if (diff === 0) diff = 7;
+detectedDate.setDate(now.getDate() + diff);
+t = t.replace(reg, '');
+break;
+}
+}
+}
+
+const dMatch = t.match(/\b(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?\b/);
+if (dMatch && !detectedDate) {
+const day = parseInt(dMatch[1], 10);
+const mon = parseInt(dMatch[2], 10) - 1;
+let yr = dMatch[3] ? parseInt(dMatch[3], 10) : now.getFullYear();
+if (yr < 100) yr += 2000;
+detectedDate = new Date(yr, mon, day);
+t = t.replace(dMatch[0], '');
+}
+
+const timeMatch = t.match(/\b(\d{1,2})[:.](\d{2})\s*(uhr)?\b/i) || t.match(/\b(\d{1,2})\s*uhr\b/i);
+if (timeMatch) {
+const hh = String(timeMatch[1]).padStart(2, '0');
+const mm = timeMatch[2] && !isNaN(timeMatch[2]) ? String(timeMatch[2]).padStart(2, '0') : '00';
+detectedTime = hh + ':' + mm;
+t = t.replace(timeMatch[0], '');
+}
+
+return {
+cleanedTitle: cleanText(t),
+dateStr: detectedDate ? toDateInput(detectedDate) : null,
+timeStr: detectedTime
+};
+}
+
+function start10SecTimer() {
+stopTimer();
+countdownLeft = 10;
+timerBox.classList.remove('hidden');
+timerFill.style.width = '100%';
+timerText.textContent = 'Noch ' + countdownLeft + ' Sekunden fuer Zusaetze...';
+
+countdownInterval = setInterval(() => {
+countdownLeft -= 1;
+timerFill.style.width = (countdownLeft * 10) + '%';
+if (countdownLeft > 0) {
+timerText.textContent = 'Noch ' + countdownLeft + ' Sekunden fuer Zusaetze...';
+} else {
+stopTimer();
+saveCurrentNote();
+}
+}, 1000);
+}
+
+function stopTimer() {
+if (countdownInterval) clearInterval(countdownInterval);
+countdownInterval = null;
+timerBox.classList.add('hidden');
+}
+cancelTimerBtn.addEventListener('click', stopTimer);
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+let isRecording = false;
+
+if (SpeechRecognition) {
+recognition = new SpeechRecognition();
+recognition.lang = 'de-DE';
+recognition.interimResults = false;
+recognition.continuous = false;
+
+recognition.onstart = () => {
+isRecording = true;
+micBtn.classList.add('recording');
+micBtn.textContent = 'Stoppen...';
+stopTimer();
+};
+
+recognition.onend = () => {
+isRecording = false;
+micBtn.classList.remove('recording');
+micBtn.textContent = 'Sprechen';
+};
+
+recognition.onresult = (e) => {
+const transcript = e.results[0][0].transcript;
+const parsed = parseDateAndTime(transcript);
+if (parsed.dateStr) startDate.value = parsed.dateStr;
+if (parsed.timeStr) startTime.value = parsed.timeStr;
+const currentVal = titleInput.value.trim();
+if (currentVal && timerBox.classList.contains('hidden') === false) {
+titleInput.value = cleanText(currentVal + ' ' + parsed.cleanedTitle);
+} else {
+titleInput.value = parsed.cleanedTitle || cleanText(transcript);
+}
+start10SecTimer();
+};
+}
+
+micBtn.addEventListener('click', () => {
+if (!recognition) {
+alert('Spracherkennung wird von diesem Browser nicht unterstuetzt (bitte Edge oder Chrome nutzen).');
+return;
+}
+if (isRecording) recognition.stop();
+else recognition.start();
+});
+
+function renderNotes() {
+if (notes.length === 0) {
+notesList.innerHTML = '<p class="hint">- Noch keine Notizen gespeichert.</p>';
+return;
+}
+notesList.innerHTML = '';
+notes.forEach((n, idx) => {
+const div = document.createElement('div');
+div.className = 'note-item';
+const meta = n.time ? (n.date + ' um ' + n.time) : (n.date + ' (Ganztag)');
+div.innerHTML = '<label class="' + (n.done ? 'note-done' : '') + '"><input type="checkbox" ' + (n.done ? 'checked' : '') + ' data-idx="' + idx + '"><span><strong>' + n.title + '</strong><br><span class="note-meta">' + meta + '</span></span></label>';
+div.querySelector('input').addEventListener('change', (e) => {
+notes[idx].done = e.target.checked;
+saveNotesToStorage();
+renderNotes();
+});
+notesList.appendChild(div);
+});
+}
+
+function saveNotesToStorage() {
+localStorage.setItem('sprachnotizen_v1', JSON.stringify(notes));
+}
+
+function saveCurrentNote() {
+const title = cleanText(titleInput.value);
+if (!title) return;
+notes.unshift({ title, date: startDate.value, time: startTime.value || '', done: false });
+saveNotesToStorage();
+renderNotes();
+}
+
+saveBtn.addEventListener('click', () => { stopTimer(); saveCurrentNote(); });
+copyBtn.addEventListener('click', () => { navigator.clipboard.writeText(titleInput.value); });
+deleteDoneBtn.addEventListener('click', () => { notes = notes.filter(n => !n.done); saveNotesToStorage(); renderNotes(); });
+toggleEndBtn.addEventListener('click', () => {
+const hidden = endFields.classList.toggle('hidden');
+toggleEndBtn.textContent = hidden ? 'Ende-Datum & Ende-Zeit einblenden' : 'Ende-Datum & Ende-Zeit ausblenden';
+});
+
+function formatIcsDate(dateStr, timeStr) {
+const d = dateStr.replace(/-/g, '');
+if (!timeStr) return d;
+return d + 'T' + timeStr.replace(/:/g, '') + '00';
+}
+
+icsBtn.addEventListener('click', () => {
+const title = cleanText(titleInput.value) || 'Termin';
+const sDate = startDate.value;
+const sTime = startTime.value;
+const eDate = endDate.value || sDate;
+const eTime = endTime.value;
+let dtStart, dtEnd;
+if (!sTime) {
+dtStart = 'DTSTART;VALUE=DATE:' + formatIcsDate(sDate);
+const nextDay = new Date(eDate);
+nextDay.setDate(nextDay.getDate() + 1);
+dtEnd = 'DTEND;VALUE=DATE:' + formatIcsDate(toDateInput(nextDay));
+} else {
+dtStart = 'DTSTART:' + formatIcsDate(sDate, sTime);
+const [hh, mm] = sTime.split(':').map(Number);
+const endT = eTime || (String((hh + 1) % 24).padStart(2, '0') + ':' + String(mm).padStart(2, '0'));
+dtEnd = 'DTEND:' + formatIcsDate(eDate, endT);
+}
+const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sprachnotiz//DE', 'BEGIN:VEVENT', 'SUMMARY:' + title, dtStart, dtEnd, 'END:VEVENT', 'END:VCALENDAR'].join('
+');
+const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+const a = document.createElement('a');
+a.href = URL.createObjectURL(blob);
+a.download = title.replace(/\s+/g, '_') + '.ics';
+a.click();
+});
+
+gcalBtn.addEventListener('click', () => {
+const title = encodeURIComponent(cleanText(titleInput.value) || 'Termin');
+const sDate = startDate.value;
+const sTime = startTime.value;
+let dates;
+if (!sTime) {
+const nextDay = new Date(sDate);
+nextDay.setDate(nextDay.getDate() + 1);
+dates = formatIcsDate(sDate) + '/' + formatIcsDate(toDateInput(nextDay));
+} else {
+const [hh, mm] = sTime.split(':').map(Number);
+const eTime = endTime.value || (String((hh + 1) % 24).padStart(2, '0') + ':' + String(mm).padStart(2, '0'));
+dates = formatIcsDate(sDate, sTime) + '/' + formatIcsDate(endDate.value || sDate, eTime);
+}
+window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + title + '&dates=' + dates, '_blank');
+});
+
+renderNotes();
+</script>
+</body>
+</html>
+ 
