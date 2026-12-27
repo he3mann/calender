@@ -36,10 +36,11 @@
   <h2>Sprach-Kalendereintrag</h2>
 
   <label for="titleInput">Text / Titel:</label>
-  <input type="text" id="titleInput" placeholder="z. B. in 2 Tagen einkaufen für 2 Stunden 10 Uhr...">
+  <input type="text" id="titleInput" placeholder="z. B. Einkaufen in vier Tagen oder in 2 Tagen einkaufen 10 Uhr...">
 
   <div class="btn-group">
     <button id="micBtn" type="button" class="primary">Sprechen</button>
+    <button id="parseBtn" type="button">Text auswerten</button>
     <button id="clearBtn" type="button">Leeren</button>
   </div>
 
@@ -90,6 +91,7 @@ var endTime = document.getElementById('endTime');
 var endFields = document.getElementById('endFields');
 var toggleEndBtn = document.getElementById('toggleEndBtn');
 var micBtn = document.getElementById('micBtn');
+var parseBtn = document.getElementById('parseBtn');
 var clearBtn = document.getElementById('clearBtn');
 var gcalBtn = document.getElementById('gcalBtn');
 var icsBtn = document.getElementById('icsBtn');
@@ -114,6 +116,22 @@ function toDateInput(d) {
 
 startDate.value = toDateInput(new Date());
 
+var zahlWoerter = {
+  'null': 0, 'ein': 1, 'eine': 1, 'eins': 1, 'zwei': 2, 'drei': 3, 'vier': 4,
+  'fuenf': 5, 'f\u00fcnf': 5, 'sechs': 6, 'sieben': 7, 'acht': 8, 'neun': 9,
+  'zehn': 10, 'elf': 11, 'zwoelf': 12, 'zw\u00f6lf': 12, 'dreizehn': 13,
+  'vierzehn': 14, 'fuenfzehn': 15, 'f\u00fcnfzehn': 15, 'sechzehn': 16,
+  'siebzehn': 17, 'achtzehn': 18, 'neunzehn': 19, 'zwanzig': 20,
+  'einundzwanzig': 21, 'zweiundzwanzig': 22, 'dreiundzwanzig': 23
+};
+
+function parseZahlToken(token) {
+  if (!token) return null;
+  if (/^\d+$/.test(token)) return parseInt(token, 10);
+  var key = token.toLowerCase();
+  return Object.prototype.hasOwnProperty.call(zahlWoerter, key) ? zahlWoerter[key] : null;
+}
+
 function cleanText(raw) {
   var words = raw.trim().split(/\s+/);
   var filtered = [];
@@ -134,15 +152,6 @@ function cleanText(raw) {
   return res;
 }
 
-var zahlWoerter = {
-  'null': 0, 'ein': 1, 'eine': 1, 'eins': 1, 'zwei': 2, 'drei': 3, 'vier': 4,
-  'fuenf': 5, 'f\u00fcnf': 5, 'sechs': 6, 'sieben': 7, 'acht': 8, 'neun': 9,
-  'zehn': 10, 'elf': 11, 'zwoelf': 12, 'zw\u00f6lf': 12, 'dreizehn': 13,
-  'vierzehn': 14, 'fuenfzehn': 15, 'f\u00fcnfzehn': 15, 'sechzehn': 16,
-  'siebzehn': 17, 'achtzehn': 18, 'neunzehn': 19, 'zwanzig': 20,
-  'einundzwanzig': 21, 'zweiundzwanzig': 22, 'dreiundzwanzig': 23
-};
-
 function parseDurationMinutes(text) {
   var t = text;
   if (/(?:^|\s)(?:f\u00fcr|fuer)?\s*(?:eine\s+)?halbe\s+stunde(?=\s|$|[.,!?;:])/i.test(t)) {
@@ -160,18 +169,18 @@ function parseDurationMinutes(text) {
   }
 
   var hWordMatch = t.match(/(?:^|\s)(?:f\u00fcr|fuer)?\s*([a-z\u00e4\u00f6\u00fc]+)\s*stund(?:e|en)?(?=\s|$|[.,!?;:])/i);
-  if (hWordMatch && Object.prototype.hasOwnProperty.call(zahlWoerter, hWordMatch[1].toLowerCase())) {
-    var hVal = zahlWoerter[hWordMatch[1].toLowerCase()];
-    if (hVal > 0) {
+  if (hWordMatch) {
+    var hVal = parseZahlToken(hWordMatch[1]);
+    if (hVal !== null && hVal > 0) {
       t = t.replace(hWordMatch[0], ' ');
       return { minutes: hVal * 60, remainingText: t };
     }
   }
 
-  var minMatch = t.match(/(?:^|\s)(?:f\u00fcr|fuer)?\s*(\d+)\s*minut(?:e|en)?(?=\s|$|[.,!?;:])/i);
+  var minMatch = t.match(/(?:^|\s)(?:f\u00fcr|fuer)?\s*(\d+|[a-z\u00e4\u00f6\u00fc]+)\s*minut(?:e|en)?(?=\s|$|[.,!?;:])/i);
   if (minMatch) {
-    var mins = parseInt(minMatch[1], 10);
-    if (!isNaN(mins) && mins > 0) {
+    var mins = parseZahlToken(minMatch[1]);
+    if (mins !== null && mins > 0) {
       t = t.replace(minMatch[0], ' ');
       return { minutes: mins, remainingText: t };
     }
@@ -191,20 +200,24 @@ function parseDateAndTime(text, inheritedDurationMinutes) {
   t = durRes.remainingText;
   var durationMinutes = durRes.minutes !== null ? durRes.minutes : (inheritedDurationMinutes || null);
 
-  // 1. "in X Tagen" / "in X Wochen"
-  var inDaysMatch = t.match(/(?:^|\s)in\s+(\d+)\s+tag(?:en|e)?(?=\s|$|[.,!?;:])/i);
+  var inDaysMatch = t.match(/(?:^|\s)in\s+(\d+|[a-z\u00e4\u00f6\u00fc]+)\s+tag(?:en|e)?(?=\s|$|[.,!?;:])/i);
   if (inDaysMatch) {
-    detectedDate = new Date(baseToday.getFullYear(), baseToday.getMonth(), baseToday.getDate() + parseInt(inDaysMatch[1], 10));
-    t = t.replace(inDaysMatch[0], ' ');
+    var daysVal = parseZahlToken(inDaysMatch[1]);
+    if (daysVal !== null) {
+      detectedDate = new Date(baseToday.getFullYear(), baseToday.getMonth(), baseToday.getDate() + daysVal);
+      t = t.replace(inDaysMatch[0], ' ');
+    }
   }
 
-  var inWeeksMatch = t.match(/(?:^|\s)in\s+(\d+)\s+woch(?:e|en)?(?=\s|$|[.,!?;:])/i);
+  var inWeeksMatch = t.match(/(?:^|\s)in\s+(\d+|[a-z\u00e4\u00f6\u00fc]+)\s+woch(?:e|en)?(?=\s|$|[.,!?;:])/i);
   if (inWeeksMatch && !detectedDate) {
-    detectedDate = new Date(baseToday.getFullYear(), baseToday.getMonth(), baseToday.getDate() + parseInt(inWeeksMatch[1], 10) * 7);
-    t = t.replace(inWeeksMatch[0], ' ');
+    var weeksVal = parseZahlToken(inWeeksMatch[1]);
+    if (weeksVal !== null) {
+      detectedDate = new Date(baseToday.getFullYear(), baseToday.getMonth(), baseToday.getDate() + weeksVal * 7);
+      t = t.replace(inWeeksMatch[0], ' ');
+    }
   }
 
-  // 2. Relative Angaben: uebermorgen, morgen, heute
   var regUebermorgen = new RegExp('(^|\\s)(\u00fcbermorgen|uebermorgen)(?=\\s|$|[.,!?;:])', 'i');
   var regMorgen = new RegExp('(^|\\s)morgen(?=\\s|$|[.,!?;:])', 'i');
   var regHeute = new RegExp('(^|\\s)heute(?=\\s|$|[.,!?;:])', 'i');
@@ -220,7 +233,6 @@ function parseDateAndTime(text, inheritedDurationMinutes) {
     t = t.replace(regHeute, ' ');
   }
 
-  // 3. "uebernaechste Woche" / "naechste Woche"
   var regUebernaechsteWoche = new RegExp('(^|\\s)(\u00fcbern\u00e4chste|uebernaechste)\\s+woche(?=\\s|$|[.,!?;:])', 'i');
   var regNaechsteWoche = new RegExp('(^|\\s)(n\u00e4chste|naechste)\\s+woche(?=\\s|$|[.,!?;:])', 'i');
   if (!detectedDate && regUebernaechsteWoche.test(t)) {
@@ -231,7 +243,6 @@ function parseDateAndTime(text, inheritedDurationMinutes) {
     t = t.replace(regNaechsteWoche, ' ');
   }
 
-  // 4. Wochentage
   var wochentage = ['sonntag', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag'];
   if (!detectedDate) {
     for (var i = 0; i < wochentage.length; i++) {
@@ -246,7 +257,6 @@ function parseDateAndTime(text, inheritedDurationMinutes) {
     }
   }
 
-  // 5. Monatsnamen
   var monate = [
     { name: 'januar|j\u00e4nner|jaenner', idx: 0 },
     { name: 'februar', idx: 1 },
@@ -279,7 +289,6 @@ function parseDateAndTime(text, inheritedDurationMinutes) {
     }
   }
 
-  // 6. Numerisches Datum
   var dMatch = t.match(/(?:^|\s)(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?(?=\s|$|[.,!?;:])/);
   if (dMatch && !detectedDate) {
     var day = parseInt(dMatch[1], 10);
@@ -290,7 +299,6 @@ function parseDateAndTime(text, inheritedDurationMinutes) {
     t = t.replace(dMatch[0], ' ');
   }
 
-  // 7. Uhrzeit
   var timeMatch = t.match(/(?:^|\s)(?:um\s+)?(\d{1,2})[:.](\d{2})(?:\s*uhr)?(?=\s|$|[.,!?;:])/i);
   if (timeMatch) {
     var hh = parseInt(timeMatch[1], 10);
@@ -310,9 +318,9 @@ function parseDateAndTime(text, inheritedDurationMinutes) {
     } else {
       var uhrWordMatch = t.match(/(?:^|\s)(?:um\s+)?([a-z\u00e4\u00f6\u00fc]+)\s*uhr(?=\s|$|[.,!?;:])/i);
       if (uhrWordMatch) {
-        var wordKey = uhrWordMatch[1].toLowerCase();
-        if (Object.prototype.hasOwnProperty.call(zahlWoerter, wordKey)) {
-          detectedTime = pad2(zahlWoerter[wordKey]) + ':00';
+        var wordVal = parseZahlToken(uhrWordMatch[1]);
+        if (wordVal !== null && wordVal >= 0 && wordVal <= 23) {
+          detectedTime = pad2(wordVal) + ':00';
           t = t.replace(uhrWordMatch[0], ' ');
         }
       }
@@ -348,21 +356,20 @@ function parseAllSchedules(rawText) {
   var events = [];
   var sharedDuration = null;
 
-  // 1. Durchlauf
   for (var i = 0; i < segments.length; i++) {
     var p = parseDateAndTime(segments[i], sharedDuration);
     if (p.durationMinutes && !sharedDuration) sharedDuration = p.durationMinutes;
     events.push(p);
   }
 
-  // 2. Pruef-/Nachbesserungsdurchlauf (z. B. wenn Dauer erst im 2. Segment stand oder Titel leer blieb)
   for (var j = 0; j < events.length; j++) {
-    if (!events[j].durationMinutes && sharedDuration) {
-      events[j] = parseDateAndTime(segments[j], sharedDuration);
-    }
-    if (!events[j].cleanedTitle) {
-      events[j].cleanedTitle = 'Termin';
-    }
+    var reparsed = parseDateAndTime(segments[j], events[j].durationMinutes || sharedDuration);
+    if (!events[j].dateStr && reparsed.dateStr) events[j].dateStr = reparsed.dateStr;
+    if (!events[j].timeStr && reparsed.timeStr) events[j].timeStr = reparsed.timeStr;
+    if (!events[j].endTimeStr && reparsed.endTimeStr) events[j].endTimeStr = reparsed.endTimeStr;
+    if (!events[j].endDateStr && reparsed.endDateStr) events[j].endDateStr = reparsed.endDateStr;
+    if (reparsed.cleanedTitle) events[j].cleanedTitle = reparsed.cleanedTitle;
+    if (!events[j].cleanedTitle) events[j].cleanedTitle = 'Termin';
   }
 
   return events;
@@ -504,7 +511,7 @@ cancelTimerBtn.addEventListener('click', function() {
   statusText.textContent = 'Timer gestoppt. Du kannst manuell anpassen oder senden.';
 });
 
-function applyTextAndSchedule(rawText, appendIfActive) {
+function applyTextAndSchedule(rawText, appendIfActive, sourceLabel) {
   var events = parseAllSchedules(rawText);
   var primary = events[0] || parseDateAndTime(rawText, null);
 
@@ -528,15 +535,28 @@ function applyTextAndSchedule(rawText, appendIfActive) {
     titleInput.value = primary.cleanedTitle || cleanText(rawText);
   }
 
+  var prefix = sourceLabel ? sourceLabel + ': "' + rawText + '" -> ' : 'Erkannt: ';
+  statusText.textContent = prefix + 'Titel="' + titleInput.value + '", Datum=' + startDate.value +
+    (startTime.value ? ', Zeit=' + startTime.value : '') +
+    (endTime.value ? ' bis ' + endTime.value : '') +
+    (events.length > 1 ? ' (+' + (events.length - 1) + ' Zusatztermin)' : '');
   renderExtraEvents(events);
   start10SecTimer();
 }
+
+parseBtn.addEventListener('click', function() {
+  if (!titleInput.value.trim()) {
+    statusText.textContent = 'Kein Text zum Auswerten vorhanden.';
+    return;
+  }
+  applyTextAndSchedule(titleInput.value, false, 'Text');
+});
 
 titleInput.addEventListener('keydown', function(e) {
   if (e.key === 'Enter') {
     e.preventDefault();
     if (!titleInput.value.trim()) return;
-    applyTextAndSchedule(titleInput.value, false);
+    applyTextAndSchedule(titleInput.value, false, 'Text');
   }
 });
 
@@ -601,8 +621,7 @@ if (SpeechRecognition) {
 
   recognition.onresult = function(e) {
     var transcript = e.results[0][0].transcript;
-    statusText.textContent = 'Erkannt: ' + transcript;
-    applyTextAndSchedule(transcript, shouldAppend);
+    applyTextAndSchedule(transcript, shouldAppend, 'Sprache umgesetzt');
   };
 }
 
