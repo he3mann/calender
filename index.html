@@ -31,10 +31,10 @@
 
 <div class="card">
   <h2>Sprach-Kalendereintrag</h2>
-  <div class="hint">Ohne Start-Uhrzeit wird automatisch ein Ganztagstermin erstellt. </strong>.</div>
+  <div class="hint">Ohne Start-Uhrzeit wird automatisch ein Ganztagstermin erstellt. Beispiele: <strong>einkaufen morgen</strong>, <strong>&uuml;bermorgen Katzen f&uuml;ttern</strong>, <strong>in 3 Tagen Paket abholen</strong>, <strong>5. Januar 14:30 Termin</strong>.</div>
 
   <label for="titleInput">Text / Titel:</label>
-  <input type="text" id="titleInput" placeholder="z. B. einkaufen morgen oder in 3 Tagen 14:30 rueckruf...">
+  <input type="text" id="titleInput" placeholder="z. B. einkaufen morgen oder uebermorgen Katzen fuettern...">
 
   <div class="btn-group">
     <button id="micBtn" type="button" class="primary">Sprechen</button>
@@ -120,7 +120,6 @@ function cleanText(raw) {
     filtered.push(words[i]);
   }
   var res = filtered.join(' ').trim();
-  // Fuehrende Fuellwoerter / Praepositionen entfernen
   res = res.replace(/^(am|um|bitte|\u00e4hm|aehm)\s+/i, '').trim();
   if (res.length > 0) {
     res = res.charAt(0).toUpperCase() + res.slice(1);
@@ -134,22 +133,22 @@ function parseDateAndTime(text) {
   var detectedDate = null;
   var detectedTime = null;
 
-  // 1. Relative Angaben: uebermorgen, morgen, heute
-  var regUebermorgen = new RegExp('\\b(\u00fcbermorgen|uebermorgen)\\b', 'gi');
-  var regMorgen = /\bmorgen\b/gi;
-  var regHeute = /\bheute\b/gi;
+  // 1. Relative Angaben: uebermorgen (ohne  am Anfang wegen Umlaut Ue/ü in JS-Regex!)
+  var regUebermorgen = new RegExp('(^|\\s)(\u00fcbermorgen|uebermorgen)(?=\\s|$|[.,!?;:])', 'gi');
+  var regMorgen = new RegExp('(^|\\s)morgen(?=\\s|$|[.,!?;:])', 'gi');
+  var regHeute = new RegExp('(^|\\s)heute(?=\\s|$|[.,!?;:])', 'gi');
 
   if (regUebermorgen.test(t)) {
     detectedDate = new Date(now.getTime());
     detectedDate.setDate(now.getDate() + 2);
-    t = t.replace(regUebermorgen, '');
+    t = t.replace(regUebermorgen, ' ');
   } else if (regMorgen.test(t)) {
     detectedDate = new Date(now.getTime());
     detectedDate.setDate(now.getDate() + 1);
-    t = t.replace(regMorgen, '');
+    t = t.replace(regMorgen, ' ');
   } else if (regHeute.test(t)) {
     detectedDate = new Date(now.getTime());
-    t = t.replace(regHeute, '');
+    t = t.replace(regHeute, ' ');
   }
 
   // 2. "in X Tagen" / "in X Wochen"
@@ -167,30 +166,30 @@ function parseDateAndTime(text) {
     t = t.replace(inWeeksMatch[0], '');
   }
 
-  // 3. "uebernaechste Woche" / "naechste Woche"
-  var regUebernaechsteWoche = new RegExp('\\b(\u00fcbern\u00e4chste|uebernaechste)\s+woche\\b', 'i');
-  var regNaechsteWoche = new RegExp('\\b(n\u00e4chste|naechste)\s+woche\\b', 'i');
+  // 3. "uebernaechste Woche" / "naechste Woche" (ebenfalls ohne  am Anfang wegen Umlaut!)
+  var regUebernaechsteWoche = new RegExp('(^|\\s)(\u00fcbern\u00e4chste|uebernaechste)\\s+woche(?=\\s|$|[.,!?;:])', 'i');
+  var regNaechsteWoche = new RegExp('(^|\\s)(n\u00e4chste|naechste)\\s+woche(?=\\s|$|[.,!?;:])', 'i');
   if (!detectedDate && regUebernaechsteWoche.test(t)) {
     detectedDate = new Date(now.getTime());
     detectedDate.setDate(now.getDate() + 14);
-    t = t.replace(regUebernaechsteWoche, '');
+    t = t.replace(regUebernaechsteWoche, ' ');
   } else if (!detectedDate && regNaechsteWoche.test(t)) {
     detectedDate = new Date(now.getTime());
     detectedDate.setDate(now.getDate() + 7);
-    t = t.replace(regNaechsteWoche, '');
+    t = t.replace(regNaechsteWoche, ' ');
   }
 
   // 4. Wochentage
   var wochentage = ['sonntag', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag'];
   if (!detectedDate) {
     for (var i = 0; i < wochentage.length; i++) {
-      var regDay = new RegExp('\\b(am\\s+)?' + wochentage[i] + '\\b', 'i');
+      var regDay = new RegExp('(^|\\s)(am\\s+)?' + wochentage[i] + '(?=\\s|$|[.,!?;:])', 'i');
       if (regDay.test(t)) {
         detectedDate = new Date(now.getTime());
         var diff = (i - now.getDay() + 7) % 7;
         if (diff === 0) diff = 7;
         detectedDate.setDate(now.getDate() + diff);
-        t = t.replace(regDay, '');
+        t = t.replace(regDay, ' ');
         break;
       }
     }
@@ -213,17 +212,17 @@ function parseDateAndTime(text) {
   ];
   if (!detectedDate) {
     for (var m = 0; m < monate.length; m++) {
-      var regMon = new RegExp('\\b(am\\s+)?(\\d{1,2})\\.?\\s+(' + monate[m].name + ')(\\s+(\\d{4}))?\\b', 'i');
+      var regMon = new RegExp('(^|\\s)(am\\s+)?(\\d{1,2})\\.?\\s+(' + monate[m].name + ')(\\s+(\\d{4}))?(?=\\s|$|[.,!?;:])', 'i');
       var mMatch = t.match(regMon);
       if (mMatch) {
-        var mDay = parseInt(mMatch[2], 10);
-        var mYr = mMatch[5] ? parseInt(mMatch[5], 10) : now.getFullYear();
+        var mDay = parseInt(mMatch[3], 10);
+        var mYr = mMatch[6] ? parseInt(mMatch[6], 10) : now.getFullYear();
         var cand = new Date(mYr, monate[m].idx, mDay);
-        if (!mMatch[5] && cand < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+        if (!mMatch[6] && cand < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
           cand.setFullYear(mYr + 1);
         }
         detectedDate = cand;
-        t = t.replace(mMatch[0], '');
+        t = t.replace(mMatch[0], ' ');
         break;
       }
     }
